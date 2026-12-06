@@ -1,0 +1,71 @@
+/* Compound Cauldron — warm cauldron purples, gold accents, big readable type.
+   System fonts only; no images, no network. The layout is a fixed 1280x720
+   stage that fills the window, so screenshots are always the same shape. */
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  background: #17102a; color: #f5efe0;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+#app { width: 100%; min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; padding: 18px 24px 28px;
+  background: radial-gradient(ellipse at 50% 0%, #2e1f4d 0%, #17102a 70%); }
+#status { position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; }
+.panel { width: min(880px, 96vw); text-align: center; }
+.eyebrow { color: #f2c94c; letter-spacing: 3px; font-weight: 700; margin: 6px 0 0; }
+h1 { font-size: 48px; line-height: 1.02; margin: 6px 0 4px; }
+.tagline { font-size: 21px; color: #c3b8dd; margin: 4px 0 10px; }
+.rules { background: #241a3d; border: 2px solid #4b3a7d; border-radius: 16px;
+  padding: 10px 24px; text-align: left; margin: 0 0 10px; }
+.rules h2 { margin: 2px 0 6px; font-size: 19px; letter-spacing: 2px; color: #f2c94c; }
+.rules ol { margin: 0; padding-left: 24px; font-size: 18px; line-height: 1.45; }
+.rules li { margin: 2px 0; }
+.twist { font-size: 19px; line-height: 1.5; background: #3a2a12; border: 2px solid #f2c94c;
+  border-radius: 12px; padding: 10px 16px; margin: 0 0 10px; }
+.controls { font-size: 16px; color: #c3b8dd; margin: 6px 0; }
+.rounds { font-size: 16px; color: #c3b8dd; margin: 2px 0 10px; }
+.big-btn { font: inherit; font-size: 22px; font-weight: 800; color: #17102a;
+  background: #f2c94c; border: none; border-radius: 14px; padding: 12px 30px;
+  cursor: pointer; }
+.big-btn:hover { background: #ffd95e; }
+
+.hud { width: min(1060px, 96vw); display: flex; gap: 14px; margin-bottom: 14px; }
+.hud-box { flex: 1; background: #241a3d; border: 2px solid #4b3a7d; border-radius: 12px;
+  padding: 8px 14px; display: flex; justify-content: space-between; align-items: baseline; }
+.hud-label { font-size: 15px; letter-spacing: 2px; color: #c3b8dd; font-weight: 700; }
+.hud-value { font-size: 26px; font-weight: 800; }
+.hud-value.sparks { color: #ff9f43; letter-spacing: 2px; }
+.play { width: min(1060px, 96vw); text-align: center; }
+.clue-label { color: #f2c94c; letter-spacing: 3px; font-weight: 700; margin: 2px 0 0; }
+.clue { font-size: 40px; font-weight: 700; margin: 6px 0 10px; line-height: 1.2; }
+.forged-label { font-size: 14px; letter-spacing: 3px; color: #c3b8dd; margin: 0; }
+.forged { font-size: 34px; font-weight: 800; color: #5fd68a; margin: 2px 0 16px;
+  min-height: 44px; }
+.tray { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+.tile { font: inherit; font-size: 26px; font-weight: 800; color: #f5efe0;
+  background: #3a2d63; border: 2px solid #4b3a7d; border-radius: 14px;
+  padding: 18px 8px 14px; cursor: pointer; position: relative; }
+.tile:hover { border-color: #f2c94c; }
+.tile.hot { background: #6b4fd8; border-color: #f2c94c; }
+.tile .key { position: absolute; top: 5px; right: 10px; font-size: 13px;
+  color: #c3b8dd; font-weight: 600; }
+.feedback { font-size: 21px; line-height: 1.45; margin: 4px 0 8px; min-height: 30px; }
+.feedback.good { color: #5fd68a; font-weight: 700; }
+.feedback.bad { color: #ff9f43; font-weight: 700; }
+/* Speed-bonus bar: gold, draining over the round's window (CSS animation, so
+   no repaint loop is needed; the negative delay keeps it honest). */
+.timer { width: min(560px, 80vw); height: 10px; margin: 0 auto 2px;
+  background: #241a3d; border: 1px solid #4b3a7d; border-radius: 6px; overflow: hidden; }
+.timer-fill { height: 100%; width: 100%; background: #f2c94c;
+  animation-name: drain; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes drain { from { width: 100%; } to { width: 0%; } }
+.timer-label { font-size: 13px; letter-spacing: 2px; color: #c3b8dd; margin: 2px 0 8px; }
+.lore { font-size: 18px; line-height: 1.45; color: #f2c94c; background: #3a2a12;
+  border: 1px solid #f2c94c; border-radius: 10px; padding: 8px 14px; margin: 4px 0 8px; }
+.rank { font-size: 22px; font-weight: 800; letter-spacing: 2px; color: #f2c94c; margin: 6px 0 0; }
+.hint-line { font-size: 16px; color: #c3b8dd; margin: 4px 0 0; }
+.final-score { font-size: 20px; letter-spacing: 2px; color: #c3b8dd; margin: 8px 0 4px; }
+.final-score span { display: block; font-size: 72px; font-weight: 800; color: #f2c94c; }
+.stats { font-size: 19px; margin: 4px 0 14px; }
+.forged-list { font-size: 21px; font-weight: 700; color: #5fd68a; line-height: 1.6; }
