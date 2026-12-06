@@ -15,6 +15,22 @@ const seed = Number.isInteger(seedParam) ? seedParam : Math.floor(Math.random() 
 const root = document.getElementById('app');
 const status = document.getElementById('status');
 const game = createGame(seed);
+checkRoundWords(game.words);
+
+/** Fail fast on a broken word bank: every round word must be forgeable from
+ *  its two parts, carry a clue and lore, and hide four true decoys. A bad
+ *  bank would otherwise surface mid-game as an unforgeable round. */
+function checkRoundWords(words) {
+  if (words.length !== 6) throw new Error(`Compound Cauldron: expected 6 round words, got ${words.length}`);
+  for (const entry of words) {
+    for (const field of ['word', 'clue', 'a', 'b', 'lore']) {
+      if (typeof entry[field] !== 'string' || entry[field].length === 0) throw new Error(`Compound Cauldron: round word ${entry.word} has no ${field}`);
+    }
+    if (entry.a + entry.b !== entry.word) throw new Error(`Compound Cauldron: ${entry.a} + ${entry.b} is not ${entry.word}`);
+    if (!Array.isArray(entry.decoys) || entry.decoys.length !== 4) throw new Error(`Compound Cauldron: ${entry.word} needs four decoys`);
+    if (entry.decoys.includes(entry.a) || entry.decoys.includes(entry.b)) throw new Error(`Compound Cauldron: ${entry.word} has a true part among its decoys`);
+  }
+}
 
 function readBest() {
   try {

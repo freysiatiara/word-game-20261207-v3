@@ -6,7 +6,7 @@
 // vendored make.fun library. Run locally with MAKEFUN_OUTPUT_DIR set:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -21,6 +21,26 @@ cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
+// The dossier must describe exactly the files the player receives, so the
+// copies above are re-read and compared byte for byte before anything else.
+verifyCopiedTree(join(here, 'game'), join(out, 'game'));
+if (existsSync(join(here, 'screenshots'))) verifyCopiedTree(join(here, 'screenshots'), join(out, 'screenshots'));
+
+/** Every plain file under `source` must exist under `target` with identical bytes. */
+function verifyCopiedTree(source: string, target: string): void {
+  const stack = [''];
+  while (stack.length > 0) {
+    const rel = stack.pop()!;
+    for (const entry of readdirSync(rel === '' ? source : join(source, rel), { withFileTypes: true })) {
+      const child = rel === '' ? entry.name : `${rel}/${entry.name}`;
+      if (entry.isDirectory()) { stack.push(child); continue; }
+      const from = readFileSync(join(source, child));
+      const into = readFileSync(join(target, child));
+      if (!from.equals(into)) throw new Error(`main.ts: copied ${child} differs from its source`);
+    }
+  }
+}
+
 // The scorer's own caps (reference/gate.json): only text_max_bytes shapes the
 // bytes; the others refuse an entry the scorer would refuse (more than 4
 // screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of
@@ -32,12 +52,26 @@ const caps: DossierCaps = {
   game_max_bytes: 50331648,
   game_path_max_bytes: 1000,
 };
+assertCapsSane(caps);
 try {
   writeFileSync(join(out, 'dossier.json'), buildDossier(out, caps));
 } catch (err) {
   if (!(err instanceof DossierError)) throw err;
   console.error(refusalReport(out, 'game', caps, err));
   process.exitCode = 1;
+}
+
+/** The caps are the scorer's own numbers: refuse to run when one is nonsense. */
+function assertCapsSane(caps: DossierCaps): void {
+  const shots = caps.screenshots ?? { max: 0, max_bytes: 0 };
+  const bad: string[] = [];
+  if (!(caps.text_max_bytes > 0)) bad.push('text_max_bytes must be positive');
+  if (!(shots.max >= 1 && shots.max <= DOSSIER_MAX_IMAGES)) bad.push(`screenshots.max must be 1..${DOSSIER_MAX_IMAGES}`);
+  if (!(shots.max_bytes >= 1 && shots.max_bytes <= DOSSIER_MAX_BYTES)) bad.push(`screenshots.max_bytes must be 1..${DOSSIER_MAX_BYTES}`);
+  if (!(caps.game_max_files > 0)) bad.push('game_max_files must be positive');
+  if (!(caps.game_max_bytes > 0)) bad.push('game_max_bytes must be positive');
+  if (!(caps.game_path_max_bytes > 0)) bad.push('game_path_max_bytes must be positive');
+  if (bad.length > 0) throw new Error(`main.ts: bad dossier caps: ${bad.join('; ')}`);
 }
 
 // ---- dossier refusals: every refusal buildDossier would make, listed at once ----
