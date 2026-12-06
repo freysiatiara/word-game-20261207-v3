@@ -1,11 +1,12 @@
 // Boot and the one loop: read ?seed=N and ?shot=start|play|end, paint the game,
 // and keep the round timer honest. A shot scene paints once and sets
 // window.__shotReady for the screenshot; a real game runs the loop instead.
-import { BEST_KEY } from './config.js';
+import { BEST_KEY, TIERS, WORDS } from './config.js';
 import { createGame } from './state.js';
 import { createInput } from './input.js';
 import { render } from './render.js';
-import { stageShot } from './shots.js';
+import { checkEndShotReady, stageShot } from './shots.js';
+import { auditWordBank } from './words.js';
 
 const params = new URLSearchParams(window.location.search);
 const shot = params.get('shot');
@@ -16,6 +17,10 @@ const root = document.getElementById('app');
 const status = document.getElementById('status');
 const game = createGame(seed);
 checkRoundWords(game.words);
+// Whole-bank audit on top of the round check above: the round check only
+// sees the six drawn words, so audit the other fifty too before first paint.
+const bankFaults = auditWordBank(WORDS, TIERS);
+if (bankFaults.length > 0) throw new Error(`Compound Cauldron: word bank audit failed: ${bankFaults.join('; ')}`);
 
 /** Fail fast on a broken word bank: every round word must be forgeable from
  *  its two parts, carry a clue and lore, and hide four true decoys. A bad
@@ -61,6 +66,7 @@ function paint() {
 function runShot(name) {
   const screen = stageShot(name, game);
   if (screen === 'end' && game.score > game.best) game.best = game.score;
+  if (screen === 'end') checkEndShotReady(game);
   paint();
   announce(screen === 'end' ? `Finished. Score ${game.score}.` : 'Compound Cauldron.');
   window.__shotReady = true;

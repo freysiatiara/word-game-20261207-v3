@@ -26,6 +26,45 @@ if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), joi
 verifyCopiedTree(join(here, 'game'), join(out, 'game'));
 if (existsSync(join(here, 'screenshots'))) verifyCopiedTree(join(here, 'screenshots'), join(out, 'screenshots'));
 
+// The shot manifest lists the staged scenes the screenshots came from: every
+// listed file must exist in screenshots/, and every query must name a real
+// scene (?shot=start|play|end) with a fixed seed, so a screenshot can never
+// be an unrepeatable one-off frame.
+verifyShotManifest(join(here, 'shots.json'), join(here, 'screenshots'));
+
+/** Every entry of shots.json names a screenshot that exists and a staged scene with a fixed seed. */
+function verifyShotManifest(manifestPath: string, shotsDir: string): void {
+  const scenes = new Set(['start', 'play', 'end']);
+  let manifest: unknown;
+  try {
+    manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+  } catch (err) {
+    throw new Error(`main.ts: cannot read the shot manifest ${manifestPath}: ${(err as Error).message}`);
+  }
+  if (!Array.isArray(manifest) || manifest.length === 0) {
+    throw new Error('main.ts: the shot manifest lists no screenshots (it names the staged scenes, one per screenshot)');
+  }
+  const staged = new Set<string>();
+  for (const shot of manifest as Array<Record<string, unknown>>) {
+    const name = shot['name'];
+    const query = shot['query'];
+    if (typeof name !== 'string' || name.length === 0) throw new Error('main.ts: a shot manifest entry has no screenshot name');
+    if (typeof query !== 'string' || !query.startsWith('?shot=')) throw new Error(`main.ts: shot ${name} has no ?shot= scene in its query`);
+    const params = new URLSearchParams(query.slice(1));
+    const scene = params.get('shot') ?? '';
+    if (!scenes.has(scene)) throw new Error(`main.ts: shot ${name} stages unknown scene ${scene} (start, play or end)`);
+    if (staged.has(scene)) throw new Error(`main.ts: scene ${scene} is staged twice in the shot manifest`);
+    staged.add(scene);
+    const seed = params.get('seed') ?? '';
+    if (!/^\d+$/.test(seed)) throw new Error(`main.ts: shot ${name} has no fixed numeric seed (staged scenes replay the same seed)`);
+    if (!existsSync(join(shotsDir, name))) throw new Error(`main.ts: shot manifest names ${name}, but screenshots/ has no such file`);
+  }
+  if (staged.size !== scenes.size) {
+    const missing = [...scenes].filter((scene) => !staged.has(scene));
+    throw new Error(`main.ts: the shot manifest stages no ${missing.join(', ')} scene (all three scenes are photographed)`);
+  }
+}
+
 /** Every plain file under `source` must exist under `target` with identical bytes. */
 function verifyCopiedTree(source: string, target: string): void {
   const stack = [''];

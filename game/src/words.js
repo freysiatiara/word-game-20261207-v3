@@ -55,3 +55,56 @@ export function isCorrectForge(entry, first, second) {
 export function forgedWord(first, second) {
   return first + ' + ' + second;
 }
+
+// ---- whole-bank audit: every entry in the bank, not just the round's six ----
+// The boot check in main.js only sees the six drawn words, so a broken entry
+// hiding in an undrawn tier would ship silently and surface only when some
+// other seed draws it. This audit walks all 56 entries plus the tier map and
+// reports every problem at once, so one local run catches the whole bank.
+
+/** Upper bounds the bank promises: fragments stay short, clues stay one line, lore stays a nugget. */
+export const BANK_LIMITS = { fragmentMin: 2, fragmentMax: 8, clueMax: 80, loreMax: 140, decoysPerWord: 4, tierMin: 10 };
+
+/** Every inconsistency in `bank` under `tiers`, as readable lines; empty means the bank is sound. */
+export function auditWordBank(bank, tiers) {
+  const problems = [];
+  const seenWords = new Set();
+  for (const entry of bank) {
+    const label = entry.word ?? '(no word)';
+    if (typeof entry.word !== 'string' || entry.word.length === 0) { problems.push(`${label}: missing word`); continue; }
+    if (seenWords.has(entry.word)) problems.push(`${label}: word appears twice in the bank`);
+    seenWords.add(entry.word);
+    const joined = `${entry.a ?? ''}${entry.b ?? ''}`;
+    if (joined !== entry.word) problems.push(`${label}: parts ${entry.a} + ${entry.b} do not spell the word`);
+    for (const part of [entry.a, entry.b]) {
+      if (typeof part !== 'string' || part.length < BANK_LIMITS.fragmentMin || part.length > BANK_LIMITS.fragmentMax) {
+        problems.push(`${label}: fragment ${part} is outside ${BANK_LIMITS.fragmentMin}..${BANK_LIMITS.fragmentMax} letters`);
+      }
+      if (!/^[A-Z]+$/.test(part)) problems.push(`${label}: fragment ${part} is not plain capital letters`);
+    }
+    if (typeof entry.clue !== 'string' || entry.clue.length === 0 || entry.clue.length > BANK_LIMITS.clueMax) {
+      problems.push(`${label}: clue is missing or over ${BANK_LIMITS.clueMax} characters`);
+    }
+    if (typeof entry.lore !== 'string' || entry.lore.length === 0 || entry.lore.length > BANK_LIMITS.loreMax) {
+      problems.push(`${label}: lore is missing or over ${BANK_LIMITS.loreMax} characters`);
+    }
+    if (!Array.isArray(entry.decoys) || entry.decoys.length !== BANK_LIMITS.decoysPerWord) {
+      problems.push(`${label}: needs exactly ${BANK_LIMITS.decoysPerWord} decoys`);
+    } else {
+      const tray = new Set(entry.decoys);
+      if (tray.size !== entry.decoys.length) problems.push(`${label}: a decoy repeats inside its own tray`);
+      if (tray.has(entry.a) || tray.has(entry.b)) problems.push(`${label}: a true part hides among the decoys`);
+      for (const decoy of entry.decoys) {
+        if (seenWords.has(decoy)) problems.push(`${label}: decoy ${decoy} is itself a bank word`);
+      }
+    }
+  }
+  let covered = 0;
+  for (const [from, to] of tiers) {
+    if (to - from < BANK_LIMITS.tierMin) problems.push(`tier ${from}..${to} holds fewer than ${BANK_LIMITS.tierMin} words`);
+    if (from !== covered) problems.push(`tier starting at ${from} leaves words ${covered}..${from} uncovered`);
+    covered = Math.max(covered, to);
+  }
+  if (covered !== bank.length) problems.push(`tiers cover ${covered} words but the bank holds ${bank.length}`);
+  return problems;
+}
